@@ -291,20 +291,26 @@ export async function upsertTurnoverSalary(accountId, rows) {
 
   const { data: existing, error: fetchError } = await supabase
     .from("turnover_salary")
-    .select("month, net_total")
+    .select("month, net_total, status")
     .eq("account_id", accountId);
   if (fetchError) throw new Error(`upsertTurnoverSalary(${accountId}) fetch: ${fetchError.message}`);
-  const existingByMonth = new Map((existing ?? []).map((r) => [r.month, Number(r.net_total)]));
+  const existingByMonth = new Map(
+    (existing ?? []).map((r) => [r.month, { net: r.net_total == null ? null : Number(r.net_total), status: r.status ?? null }])
+  );
 
   const changes = [];
 
   for (const row of rows) {
     const netTotal = parseAmount(row.netTotal);
-    const previous = existingByMonth.has(row.month) ? existingByMonth.get(row.month) : null;
-    if (previous === null) {
-      changes.push({ month: row.month, previous: null, current: netTotal, isNew: true });
-    } else if (netTotal != null && netTotal > previous) {
-      changes.push({ month: row.month, previous, current: netTotal, isNew: false });
+    const status = row.status ?? null;
+    const prev = existingByMonth.get(row.month) ?? null;
+    if (prev === null) {
+      changes.push({ month: row.month, previous: null, current: netTotal, status, previousStatus: null, isNew: true, statusChanged: false });
+    } else if (prev.status !== status) {
+      // The important transition: pending -> paid (net also drops to the ×0.9 value).
+      changes.push({ month: row.month, previous: prev.net, current: netTotal, status, previousStatus: prev.status, isNew: false, statusChanged: true });
+    } else if (netTotal != null && prev.net != null && netTotal > prev.net) {
+      changes.push({ month: row.month, previous: prev.net, current: netTotal, status, previousStatus: prev.status, isNew: false, statusChanged: false });
     }
 
     const { data, error } = await supabase
@@ -317,6 +323,7 @@ export async function upsertTurnoverSalary(accountId, rows) {
           total_tb_salary: parseAmount(row.totalTbSalary),
           charges: parseAmount(row.charges),
           net_total: parseAmount(row.netTotal),
+          status,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "account_id,month" }

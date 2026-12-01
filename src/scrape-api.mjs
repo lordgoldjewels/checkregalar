@@ -246,8 +246,10 @@ for (const { phone_number: phone, status } of phoneSessions) {
           : `  ${name} (${memberId}): Sales Incentive ${inv.invoice_no} ${inv.previousStatus} -> ${inv.status} (₹${inv.si_value})`) : []),
       ...(notificationSettings.turnover_salary ? salaryChanges.map((c) =>
         c.isNew
-          ? `  ${name} (${memberId}): new Turnover Salary ${c.month} - ₹${c.current}`
-          : `  ${name} (${memberId}): Turnover Salary ${c.month} ₹${c.previous} -> ₹${c.current}`) : []),
+          ? `  ${name} (${memberId}): new Turnover Salary ${c.month} - ₹${c.current} (${c.status ?? "pending"})`
+          : c.statusChanged
+            ? `  ${name} (${memberId}): Turnover Salary ${c.month} ${c.previousStatus ?? "pending"} -> ${c.status ?? "paid"} (₹${c.current})`
+            : `  ${name} (${memberId}): Turnover Salary ${c.month} ₹${c.previous} -> ₹${c.current} (${c.status ?? "pending"})`) : []),
       ...(notificationSettings.promotional_incentive ? pinChanges.map((p) =>
         p.isNew
           ? `  ${name} (${memberId}): new Promotional pin ${p.code} - ₹${p.amount} (${p.dated}, ${p.status})`

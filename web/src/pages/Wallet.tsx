@@ -111,7 +111,7 @@ export default function Wallet() {
     const [accountsRes, siRes, tsRes, pinsRes, wdRes, walletRes, dashRes] = await Promise.all([
       supabase.from("accounts").select("member_id, name").order("name"),
       supabase.from("sales_incentive").select("account_id, bill_date, invoice_no, from_distributor, si_value, status"),
-      supabase.from("turnover_salary").select("account_id, month, no_of_packets, total_tb_salary, net_total"),
+      supabase.from("turnover_salary").select("account_id, month, no_of_packets, total_tb_salary, net_total, status"),
       supabase.from("promotional_incentive_pins").select("account_id, code, dated, amount, status").in("status", PAID_PIN_STATUSES),
       supabase.from("wallet_withdrawals").select("account_id, withdrawal_id, branch, amount, status, disbursal_mode, requested_at, disbursed_at"),
       supabase.from("wallet_snapshots").select("account_id, cash_balance, captured_at"),
@@ -131,15 +131,22 @@ export default function Wallet() {
         credit: Number(r.si_value ?? 0) * SI_PAYOUT_RATE, debit: 0, withdrawalState: null, status: "paid",
       });
     }
-    for (const r of (tsRes.data as { account_id: string; month: string; no_of_packets: number | null; total_tb_salary: number | null; net_total: number | null }[]) ?? []) {
+    for (const r of (tsRes.data as { account_id: string; month: string; no_of_packets: number | null; total_tb_salary: number | null; net_total: number | null; status: string | null }[]) ?? []) {
       const [mm, yyyy] = r.month.split("-");
       if (!mm || !yyyy) continue;
       const date = `${yyyy}-${mm}-01`;
+      // The API marks a salary month "pending" until it's actually credited to the
+      // wallet (then "paid", and net settles to the ×0.9 value). A pending salary
+      // must NOT count toward Credited / the running balance, or reconciliation
+      // breaks. Treat a missing status as paid (rows scraped before this field).
+      const paid = String(r.status ?? "paid").toLowerCase() === "paid";
+      const net = tbpNet(r);
+      const packets = r.no_of_packets != null ? `${r.no_of_packets} packet${r.no_of_packets === 1 ? "" : "s"}` : "";
       list.push({
         ...base(r.account_id), key: `ts-${r.account_id}-${r.month}`, date, at: date,
         kind: "Turnover Salary", reference: r.month,
-        detail: r.no_of_packets != null ? `${r.no_of_packets} packet${r.no_of_packets === 1 ? "" : "s"}` : null,
-        credit: tbpNet(r), debit: 0, withdrawalState: null, status: "paid",
+        detail: paid ? (packets || null) : `${packets ? packets + " · " : ""}₹${Math.round(net).toLocaleString("en-IN")} not yet credited`,
+        credit: paid ? net : 0, debit: 0, withdrawalState: null, status: paid ? "paid" : (r.status ?? "pending"),
       });
     }
     for (const r of (pinsRes.data as { account_id: string; code: string; dated: string | null; amount: number | null; status: string }[]) ?? []) {

@@ -49,6 +49,7 @@ export async function fetchTurnoverSalary(token) {
       totalTbSalary: amount,
       charges,
       netTotal: net,
+      status: m.status ?? null, // "pending" until credited, then "paid"
       breakdown,
     });
   }
