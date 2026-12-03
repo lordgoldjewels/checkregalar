@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import Layout from "../components/Layout";
 import { formatINR, formatDate, formatDateTime } from "../lib/format";
 import { downloadCsv } from "../lib/csv";
-import { SI_PAYOUT_RATE, PROMO_PAYOUT_RATE, PAID_PIN_STATUSES, FAILED_WITHDRAWAL_STATUSES, tbpNet } from "../lib/income";
+import { SI_PAYOUT_RATE, PROMO_PAYOUT_RATE, PAID_PIN_STATUSES, FAILED_WITHDRAWAL_STATUSES, PAID_OUT_WITHDRAWAL_STATUSES, tbpNet } from "../lib/income";
 
 // Withdrawals are itemised by the API only from here on (earlier ones exist
 // only as the dashboard's lifetime total), so a running balance is only
@@ -68,8 +68,10 @@ function monthLabel(yyyyMm: string): string {
 function withdrawalState(status: string | null): WithdrawalState {
   const s = String(status ?? "").toLowerCase();
   if (FAILED_WITHDRAWAL_STATUSES.includes(s)) return "rejected";
-  if (s === "pending" || s === "") return "pending";
-  return "paid out";
+  if (PAID_OUT_WITHDRAWAL_STATUSES.includes(s)) return "paid out";
+  // "requested" (the API's own awaiting-disbursal state), "pending", "" or any
+  // unknown status: the money has left the wallet but not yet reached the member.
+  return "pending";
 }
 
 function daysSince(iso: string | null): number | null {

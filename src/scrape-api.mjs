@@ -259,7 +259,7 @@ for (const { phone_number: phone, status } of phoneSessions) {
       ] : []),
       ...(notificationSettings.wallet_balance ? withdrawalChanges.map((w) =>
         w.isNew
-          ? `  ${name} (${memberId}): withdrawal ₹${w.amount} requested (${w.status})`
+          ? `  ${name} (${memberId}): withdrawal ₹${w.amount} ${w.status}${["rejected", "cancelled", "canceled", "failed", "disbursed", "paid", "completed", "success"].includes(String(w.status).toLowerCase()) ? "" : " (awaiting payout)"}`
           : `  ${name} (${memberId}): withdrawal ₹${w.amount} ${w.previousStatus} -> ${w.status}`) : []),
       ...(notificationSettings.distributor_update ? distributorChanges.map((d) => {
         if (d.isNew) return `  ${name} (${memberId}): new distributor ${d.name} (${d.member_code}) - ${d.rank}, BV ${d.bv}, GBV ${d.gbv}`;

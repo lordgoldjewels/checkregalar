@@ -30,3 +30,12 @@ export function tbpNet(row: { net_total: number | null; total_tb_salary: number 
 
 /** Withdrawal statuses where the money never left the wallet. */
 export const FAILED_WITHDRAWAL_STATUSES = ["rejected", "cancelled", "canceled", "failed"];
+
+/**
+ * Withdrawal statuses where the money has actually been paid out to the member.
+ * The API uses "disbursed"; the rest are defensive synonyms. Anything NOT in
+ * here and NOT failed (e.g. the API's "requested") is still awaiting disbursal:
+ * the amount has already left the spendable wallet but has not yet reached the
+ * member, so it is treated as "pending" (awaiting payout).
+ */
+export const PAID_OUT_WITHDRAWAL_STATUSES = ["disbursed", "paid", "paid out", "completed", "success"];
